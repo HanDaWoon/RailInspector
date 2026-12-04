@@ -149,9 +149,9 @@ namespace RailInspector
                     largestShift = shift;
                 }
             }
-            string message = matched ? "선택 구간의 노반 높이가 목표와 일치합니다." : "선택 구간의 현재 높이 또는 형상이 목표와 다릅니다.";
+            string message = matched ? L("선택 구간의 노반 높이가 목표와 일치합니다.", "The selected trackbed elevations match the target.") : L("선택 구간의 현재 높이 또는 형상이 목표와 다릅니다.", "The selected track elevations or geometry differ from the target.");
             if (show != null && (largestShift >= 0.001f || largestError >= 0.001f))
-                message += string.Format(" 노드 #{0} {1:0.00} → {2:0.00} m (목표 {3:0.00} m).",
+                message += string.Format(L(" 노드 #{0} {1:0.00} → {2:0.00} m (목표 {3:0.00} m).", " Node #{0} {1:0.00} → {2:0.00} m (target {3:0.00} m)."),
                     show.node.Index, show.before.y, shownY, show.after.y);
             else
             {
@@ -162,18 +162,18 @@ namespace RailInspector
                     before = math.max(before, Geometry.Measure(edit.before.m_Bezier, edit.before.m_Length).Grade.Value);
                     after = math.max(after, Geometry.Measure(curve.m_Bezier, curve.m_Length).Grade.Value);
                 }
-                message += string.Format(" 중심선 최대 경사 {0:0.0}% → {1:0.0}%.", before, after);
+                message += string.Format(L(" 중심선 최대 경사 {0:0.0}% → {1:0.0}%.", " Maximum centerline grade {0:0.0}% → {1:0.0}%."), before, after);
             }
             float seam = ReadRouteSeam(result);
             if (result.beforeSeam >= 0.005f || seam >= 0.005f)
-                message += string.Format(" 노반 최대 단차 {0:0.00} → {1:0.00} m.", result.beforeSeam, seam);
+                message += string.Format(L(" 노반 최대 단차 {0:0.00} → {1:0.00} m.", " Maximum trackbed step {0:0.00} → {1:0.00} m."), result.beforeSeam, seam);
             return message;
         }
 
         string ManualGradeAppliedMessage(Plan plan)
         {
-            if (manualGradeResult == null || manualGradeResult.plan != plan) return "선로 높이를 기록했습니다.";
-            return ReadRouteHeightResult(manualGradeResult) + " 게임이 주행선을 갱신하면 실제 경사를 표시합니다.";
+            if (manualGradeResult == null || manualGradeResult.plan != plan) return L("선로 높이를 기록했습니다.", "Track elevations were set.");
+            return ReadRouteHeightResult(manualGradeResult) + L(" 게임이 주행선을 갱신하면 실제 경사를 표시합니다.", " Measured grades will appear once the game rebuilds the lanes.");
         }
 
         void FinishManualGradeResult(string message)
@@ -193,7 +193,7 @@ namespace RailInspector
             result.nextPoll = now + 0.35f;
             if (!SameGradeRoute(result.plan))
             {
-                FinishManualGradeResult("선택했던 선로나 노드가 바뀌어 적용 결과를 비교할 수 없습니다.");
+                FinishManualGradeResult(L("선택했던 선로나 노드가 바뀌어 적용 결과를 비교할 수 없습니다.", "The selected tracks or nodes changed and the results cannot be compared."));
                 return;
             }
             foreach (Entity owner in result.owners)
@@ -205,14 +205,14 @@ namespace RailInspector
             if (!current.SameLanes(result.lastReading)) { result.lastReading = current; return; }
 
             string message = ReadRouteHeightResult(result);
-            if (current.incomplete) message += " 선택 구간 전체의 주행선을 측정할 수 없습니다.";
+            if (current.incomplete) message += L(" 선택 구간 전체의 주행선을 측정할 수 없습니다.", " Some selected lanes could not be measured.");
             else
             {
                 if (result.before.incomplete)
-                    message += string.Format(" 적용 후 주행선 실측 최대 경사 {0:0.0}%.", current.peak);
+                    message += string.Format(L(" 적용 후 주행선 실측 최대 경사 {0:0.0}%.", " Measured maximum lane grade after repair: {0:0.0}%."), current.peak);
                 else
-                    message += string.Format(" 주행선 실측 최대 경사 {0:0.0}% → {1:0.0}%.", result.before.peak, current.peak);
-                if (current.aboveLimit) message += " 급경사 기준 이상인 주행선이 남아 있습니다.";
+                    message += string.Format(L(" 주행선 실측 최대 경사 {0:0.0}% → {1:0.0}%.", " Measured maximum lane grade {0:0.0}% → {1:0.0}%."), result.before.peak, current.peak);
+                if (current.aboveLimit) message += L(" 급경사 기준 이상인 주행선이 남아 있습니다.", " Some lanes remain above the steep-grade threshold.");
             }
             FinishManualGradeResult(message);
         }

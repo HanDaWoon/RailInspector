@@ -137,7 +137,7 @@ namespace RailInspector
         Dictionary<Entity, RouteSpeedLane> MeasureRouteSpeed(out string detail)
         {
             var targets = new HashSet<Entity>();
-            detail = "속도를 조정할 연결 선로를 선택하세요.";
+            detail = L("속도를 조정할 연결 선로를 선택하세요.", "Select connected tracks to adjust their curve slowdown.");
             if (!CollectRouteSpeedLanes(targets)) return null;
             var result = new Dictionary<Entity, RouteSpeedLane>();
             var models = SpeedModels();
@@ -152,7 +152,7 @@ namespace RailInspector
                     limit = track.m_SpeedLimit, baseline = baseline, factor = setting == null ? 100 : setting.factor };
                 if (setting != null && track.m_Curviness != setting.applied)
                 {
-                    detail = "속도 설정이 바뀐 주행선이 있습니다. 다시 검사한 뒤 구간을 선택하세요.";
+                    detail = L("속도 설정이 바뀐 주행선이 있습니다. 다시 검사한 뒤 구간을 선택하세요.", "A lane's speed setting changed. Rescan, then select the section again.");
                     return null;
                 }
                 data.adjustable = TrySpeedEffect(lane, baseline, models, out data.profile);
@@ -160,7 +160,7 @@ namespace RailInspector
                 if (setting != null) active++;
                 if (data.adjustable) adjustable++;
             }
-            detail = string.Format("선택한 선로 {0}개의 주행선 {1}개 중 곡선 감속이 있는 주행선 {2}개, 속도 설정 중 {3}개.",
+            detail = string.Format(L("선택한 선로 {0}개의 주행선 {1}개 중 곡선 감속이 있는 주행선 {2}개, 속도 설정 중 {3}개.", "{0} selected track sections contain {1} lanes. {2} have curve slowdown and {3} have an override."),
                 manualEdges.Count, result.Count, adjustable, active);
             return result;
         }
@@ -194,7 +194,7 @@ namespace RailInspector
                     }
                 }
             if (example != null)
-                detail += string.Format(" 속도 상한 예시는 곡선 감속 해제 시 차이가 가장 큰 주행선 #{0} 기준입니다.", example.address.entity.Index);
+                detail += string.Format(L(" 속도 상한 예시는 곡선 감속 해제 시 차이가 가장 큰 주행선 #{0} 기준입니다.", " The example shows lane #{0}, where removing curve slowdown gives the largest speed increase."), example.address.entity.Index);
             var options = new List<object>();
             for (int i = 0; i < counts.Length; i++)
             {
@@ -275,7 +275,7 @@ namespace RailInspector
             var fresh = MeasureRouteSpeed(out _);
             if (!SameRouteSpeedOffer(fresh))
             {
-                RefreshManualGrade("주행선이 바뀌어 속도 미리보기를 갱신했습니다.");
+                RefreshManualGrade(L("주행선이 바뀌어 속도 미리보기를 갱신했습니다.", "The lanes changed. The speed preview has been refreshed."));
                 return;
             }
             var changes = new List<Entity>();
@@ -284,8 +284,8 @@ namespace RailInspector
             if (changes.Count == 0) return;
             ClearManualGradeResult();
             bool success = CommitRouteSpeed(changes, factor);
-            repairMessage = success ? string.Format("선택 구간의 주행선 {0}개에 굴곡 반영률 {1}%를 적용했습니다.", changes.Count, factor) :
-                "속도 설정 중 오류가 발생해 이전 값으로 복구했습니다.";
+            repairMessage = success ? string.Format(L("선택 구간의 주행선 {0}개에 굴곡 반영률 {1}%를 적용했습니다.", "Applied a curve factor of {1}% to {0} lanes in the selection."), changes.Count, factor) :
+                L("속도 설정 중 오류가 발생해 이전 값으로 복구했습니다.", "Applying the speed setting failed. Previous values were restored.");
             PublishSpeedSettings();
             ClearManualGrade();
             requested = true;

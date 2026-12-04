@@ -1,7 +1,7 @@
 param([string]$GamePath = "${env:ProgramFiles(x86)}\Steam\steamapps\common\Cities Skylines II")
 $ErrorActionPreference = 'Stop'
 $managed = Join-Path $GamePath 'Cities2_Data\Managed'
-foreach ($name in 'Unity.Mathematics','Colossal.Mathematics','Unity.Entities','Colossal.Core','Colossal.UI.Binding','UnityEngine.CoreModule','Game') {
+foreach ($name in 'Unity.Mathematics','Colossal.Mathematics','Unity.Entities','Colossal.Core','Colossal.Localization','Colossal.UI.Binding','UnityEngine.CoreModule','Game') {
     [void][Reflection.Assembly]::LoadFrom("$managed\$name.dll")
 }
 $rail = [Reflection.Assembly]::LoadFrom("$PSScriptRoot\dist\RailInspector\RailInspector.dll")
@@ -17,6 +17,13 @@ function Check([string]$case, [bool]$pass) {
 }
 function CheckLayout($method, [string]$case, [bool]$expected, [object[]]$points) {
     Check $case ($expected -eq $method.Invoke($null, $points))
+}
+$usesKorean = $system.GetMethod('UsesKorean', [Reflection.BindingFlags]'Static, NonPublic')
+foreach ($locale in 'ko','ko-KR','ko_kr') {
+    Check "Korean labels for $locale" ($usesKorean.Invoke($null, @($locale)))
+}
+foreach ($locale in 'en-US','fr-FR','kok-IN','') {
+    Check "English fallback for '$locale'" (!$usesKorean.Invoke($null, @($locale)))
 }
 $a = Point 0 0
 $b = Point 24 0
@@ -135,7 +142,21 @@ Check 'vehicle warning detects changed acceleration' (!$settings.Matches($change
 $settings.braking = 12
 Check 'vehicle warning detects changed managed braking' (!$settings.Matches($rounded))
 $performanceModelType = $system.GetNestedType('PerformanceModel', [Reflection.BindingFlags]'NonPublic')
-$owned = [Activator]::CreateInstance($performanceModelType, @('TramEngine01', 'Tram'))
+$performanceGroupType = $system.GetNestedType('PerformanceGroup', [Reflection.BindingFlags]'NonPublic')
+$models = [Array]::CreateInstance($performanceModelType, 0)
+$localizedGroup = [Activator]::CreateInstance($performanceGroupType,
+    @('tram', '기본 트램', 'Base-game trams', [Game.Net.TrackTypes]::Tram, $models))
+$localizedGroup.message = [ValueTuple[string,string]]::new('차량 설정 상태', 'Vehicle settings status')
+$localeFlag = $system.GetField('korean', $privateStatic)
+try {
+    $localeFlag.SetValue($null, $false)
+    Check 'stored performance status publishes in English' ($localizedGroup.localizedMessage -eq 'Vehicle settings status')
+    $localeFlag.SetValue($null, $true)
+    Check 'stored performance status republishes in Korean after locale switch' ($localizedGroup.localizedMessage -eq '차량 설정 상태')
+} finally {
+    $localeFlag.SetValue($null, $false)
+}
+$owned = [Activator]::CreateInstance($performanceModelType, @('TramEngine01', 'Tram', 'Tram'))
 $owned.original = $baseline
 $owned.applied = $settings
 $changedBrake = [Activator]::CreateInstance($valuesType, @($applied.speed, [float]8, [float]10))

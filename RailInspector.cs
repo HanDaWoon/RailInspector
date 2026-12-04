@@ -10,6 +10,7 @@ using Game.Net;
 using Game.Pathfind;
 using Game.Prefabs;
 using Game.Rendering;
+using Game.SceneFlow;
 using Game.Tools;
 using Game.UI;
 using Game.Vehicles;
@@ -22,7 +23,7 @@ using TrackLane = Game.Net.TrackLane;
 [assembly: System.Reflection.AssemblyTitle("Rail Operations")]
 [assembly: System.Reflection.AssemblyProduct("Rail Operations")]
 [assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.9.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.9.3.0")]
 
 namespace RailInspector
 {
@@ -43,11 +44,29 @@ namespace RailInspector
         const float StepMeters = 0.25f, BreakPercent = 5f;
         EntityQuery lanes, vehicles;
         ValueBinding<string> report;
+        ValueBinding<bool> koreanBinding;
         readonly List<Finding> results = new List<Finding>();
         readonly HashSet<Entity> visitedOwners = new HashSet<Entity>();
         int generation;
         bool requested;
+        static bool korean;
         public override GameMode gameMode { get { return GameMode.Game; } }
+
+        static bool UsesKorean(string locale) => string.Equals(locale, "ko", StringComparison.OrdinalIgnoreCase) ||
+            (locale != null && (locale.StartsWith("ko-", StringComparison.OrdinalIgnoreCase) ||
+                locale.StartsWith("ko_", StringComparison.OrdinalIgnoreCase)));
+
+        static string L(string ko, string en) => korean ? ko : en;
+
+        bool UpdateLocale()
+        {
+            bool next = UsesKorean(GameManager.instance?.localizationManager?.activeLocaleId);
+            if (next == korean) return false;
+            korean = next;
+            nextPerformanceCheck = 0f;
+            koreanBinding.Update(korean);
+            return true;
+        }
 
         sealed class Finding
         {
@@ -79,6 +98,8 @@ namespace RailInspector
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() }
             });
             vehicles = GetEntityQuery(ComponentType.ReadOnly<TrainData>(), ComponentType.ReadOnly<PrefabData>());
+            AddBinding(koreanBinding = new ValueBinding<bool>(Group, "korean", korean));
+            UpdateLocale();
             AddBinding(report = new ValueBinding<string>(Group, "report", "{}"));
             AddBinding(new TriggerBinding(Group, "scan", delegate { requested = true; }));
             AddBinding(new TriggerBinding<int, int>(Group, "locate", Locate));
@@ -124,6 +145,7 @@ namespace RailInspector
         protected override void OnUpdate()
         {
             base.OnUpdate();
+            if (UpdateLocale() && results.Count > 0) requested = true;
             TickTramPerformance();
             TickLineSpeedRules();
             TickLineTrackSpeeds();
@@ -145,13 +167,14 @@ namespace RailInspector
             {
                 results.Clear();
                 UnityEngine.Debug.LogException(error);
-                report.Update(JsonConvert.SerializeObject(new { error = "검사에 실패했습니다. 게임 로그에서 RailInspector 오류를 확인하세요.", generation }));
+                report.Update(JsonConvert.SerializeObject(new { error = L("검사에 실패했습니다. 게임 로그에서 RailInspector 오류를 확인하세요.", "Track scan failed. Check the game log for the RailInspector error."), generation }));
             }
         }
 
         void Scan()
         {
             var ends = new Dictionary<PathNode, List<End>>();
+            var trackTypes = new Dictionary<Entity, TrackTypes>();
             var models = SpeedModels();
             int count = 0;
             using (var entities = lanes.ToEntityArray(Allocator.Temp))
@@ -159,8 +182,13 @@ namespace RailInspector
                 foreach (Entity e in entities)
                 {
                     var prefab = EntityManager.GetComponentData<PrefabRef>(e).m_Prefab;
-                    if (!EntityManager.HasComponent<TrackLaneData>(prefab)) continue;
-                    var types = EntityManager.GetComponentData<TrackLaneData>(prefab).m_TrackTypes & (TrackTypes.Train | TrackTypes.Tram);
+                    if (!trackTypes.TryGetValue(prefab, out var types))
+                    {
+                        types = EntityManager.HasComponent<TrackLaneData>(prefab)
+                            ? EntityManager.GetComponentData<TrackLaneData>(prefab).m_TrackTypes & (TrackTypes.Train | TrackTypes.Tram)
+                            : TrackTypes.None;
+                        trackTypes.Add(prefab, types);
+                    }
                     if (types == TrackTypes.None || IsBuildingTrack(e)) continue;
                     count++;
                     Curve curve = EntityManager.GetComponentData<Curve>(e);
@@ -206,22 +234,22 @@ namespace RailInspector
             {
                 Entity prefab = EntityManager.GetComponentData<PrefabRef>(e).m_Prefab;
                 kind = "주행선 감속값";
-                string diagnosis = "주행선의 저장된 굴곡값으로 계산한 속도 상한입니다. 선형 비교에 필요한 주행선 폭 정보가 없습니다.";
+                string diagnosis = L("주행선의 저장된 굴곡값으로 계산한 속도 상한입니다. 선형 비교에 필요한 주행선 폭 정보가 없습니다.", "This speed cap uses the lane's stored curvature. Lane width is unavailable for a geometry comparison.");
                 if (EntityManager.HasComponent<NetLaneData>(prefab))
                 {
                     float width = EntityManager.GetComponentData<NetLaneData>(prefab).m_Width;
                     float cap = EntityManager.HasComponent<NodeLane>(e) ? EntityManager.GetComponentData<TrackLaneData>(prefab).m_MaxCurviness : float.PositiveInfinity;
                     kind = SpeedCause(curve, limitingModel, track.m_SpeedLimit, width, cap, from, to, out var shapeSpeed, out var flatSpeed);
-                    diagnosis = string.Format("현재 3차원 형상 {0:0} km/h · 높이를 평탄화한 형상 {1:0} km/h (같은 차종·제한속도 기준). ", shapeSpeed * 3.6f, flatSpeed * 3.6f);
+                    diagnosis = string.Format(L("현재 3차원 형상 {0:0} km/h · 높이를 평탄화한 형상 {1:0} km/h (같은 차종·제한속도 기준). ", "Current 3D geometry {0:0} km/h · Flat geometry {1:0} km/h (same vehicle and track limit). "), shapeSpeed * 3.6f, flatSpeed * 3.6f);
                     if (kind == "수직 굴곡 감속")
                     {
-                        diagnosis += "인접 표본 경사 차 " + Format(profile.GradeChange.Value) + "%p (검토 기준 " + Format(BreakPercent) + "%p 이상).";
-                        if (gradeBreak) diagnosis += " 교량 진입부라면 접근 선로의 앞뒤 노드에 높이차를 나누세요.";
+                        diagnosis += L("인접 표본 경사 차 ", "Grade change between adjacent samples: ") + Format(profile.GradeChange.Value) + L("%p (검토 기준 ", " percentage points (review threshold ") + Format(BreakPercent) + L("%p 이상).", " percentage points or more).");
+                        if (gradeBreak) diagnosis += L(" 교량 진입부라면 접근 선로의 앞뒤 노드에 높이차를 나누세요.", " At a bridge approach, spread the elevation change across adjoining track nodes.");
                     }
                     else if (kind == "주행선 감속값")
-                        diagnosis += "먼저 이 지점을 지나는 차량의 속도를 확인하세요. 실제로 감속하면 해당 선로 한 구간을 같은 높이로 다시 연결한 뒤 재검사해 값을 비교하세요.";
+                        diagnosis += L("먼저 이 지점을 지나는 차량의 속도를 확인하세요. 실제로 감속하면 해당 선로 한 구간을 같은 높이로 다시 연결한 뒤 재검사해 값을 비교하세요.", "Check the speed of vehicles passing this point. If they slow down, reconnect this section at the same elevation and rescan to compare.");
                     else if (profile.Curvature.Value > 0f)
-                        diagnosis += "최소 평면 반경 약 " + Format(1f / profile.Curvature.Value) + " m (급커브 기준 " + Format(radiusLimit) + " m 이하).";
+                        diagnosis += L("최소 평면 반경 약 ", "Minimum horizontal radius about ") + Format(1f / profile.Curvature.Value) + L(" m (급커브 기준 ", " m (sharp curve at ") + Format(radiusLimit) + L(" m 이하).", " m or less).");
                 }
                 float3 pos = kind == "곡선 감속" && profile.Curvature.Value > 0f ? profile.Curvature.Position : MathUtils.Position(curve, 0.5f);
                 if (kind == "수직 굴곡 감속" && profile.GradeChange.Value > 0f) pos = profile.GradeChange.Position;
@@ -233,7 +261,7 @@ namespace RailInspector
             // A speed limit inherited from another lane may be unrelated to a real
             // defect in this curve. Report its geometry even when the speed cause differs.
             if (sharp && kind != "곡선 감속")
-                Add(e, types, "급커브", "반경 약 " + Format(1f / profile.Curvature.Value) + " m", tightness, profile.Curvature.Position, review: true);
+                Add(e, types, "급커브", L("반경 약 ", "Radius about ") + Format(1f / profile.Curvature.Value) + " m", tightness, profile.Curvature.Position, review: true);
             if (gradeBreak && kind != "수직 굴곡 감속")
                 Add(e, types, "경사 급변", Format(profile.GradeChange.Value) + "%p", profile.GradeChange.Value / BreakPercent, profile.GradeChange.Position, review: true);
         }
@@ -255,7 +283,7 @@ namespace RailInspector
                     Add(end.entity, types, "경사 급변", Format(slope) + "%p", slope / BreakPercent, position, other.entity, key, review: true);
                 float turn = math.degrees(Geometry.Angle(-end.inward.xz, other.inward.xz));
                 if (turn >= 25f)
-                    Add(end.entity, types, "급커브", "접속각 " + Format(turn) + "°", turn / 25f, position, other.entity, key, review: true);
+                    Add(end.entity, types, "급커브", L("접속각 ", "Connection angle ") + Format(turn) + "°", turn / 25f, position, other.entity, key, review: true);
             }
             others.Add(end);
         }

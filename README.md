@@ -1,8 +1,10 @@
 # 선로·운행 관리 · Rail Operations
 
+[English](README.en.md) · 한국어
+
 Cities: Skylines II에서 기차·지하철·트램 선로와 철도 차량의 운행 조건을 관리하는 모드입니다. 전차 터미널·역·차고지 등 건물에 딸린 내부 선로는 검사와 자동 수정에서 제외합니다. 터미널 밖의 일반 진입 선로와 도로 위 트램 정류장 구간은 계속 검사합니다.
 
-Rail Operations inspects track geometry, reduces unnecessary speed loss on crossovers, and lets you adjust rail vehicle performance and speed limits along selected routes. The in-game panel uses Korean.
+게임 언어가 한국어면 패널과 진단을 한국어로 표시합니다. 다른 게임 언어에서는 영어로 표시합니다.
 
 ## 사용법
 
@@ -76,5 +78,7 @@ Windows, PowerShell 7, 설치된 Cities: Skylines II가 필요합니다. 게임 
 ```
 
 게임을 다른 위치에 설치했다면 두 명령에 `-GamePath 'D:\SteamLibrary\steamapps\common\Cities Skylines II'`를 지정하세요. 빌드는 게임 설치 폴더의 어셈블리와 PowerShell에 포함된 Roslyn을 사용합니다. 검증 스크립트는 게임을 실행하거나 도시를 불러오지 않고 건넘선 판정, 곡선 속도, 지도 필터, 차량 설정과 기존 저장 형식을 확인합니다.
+
+Node.js가 있으면 빌드 후 `node ./verify-ui.mjs`로 한·영 UI 전환과 노선 필터 유지, UI 데이터 오류 복구를 확인할 수 있습니다.
 
 빌드 후 `dist/RailInspector` 폴더를 `%USERPROFILE%\AppData\LocalLow\Colossal Order\Cities Skylines II\Mods` 아래에 복사하고 게임을 시작하세요. 노선 선로 제한과 곡선 감속을 기본값으로 돌리려면 각 노선에서 **따라가기 해제·복원**을 누르고, **건넘선 본선 속도**를 끄고 수동 굴곡 설정을 복원한 뒤 도시를 저장하세요. 모드 제거는 게임을 종료하고 복사한 `RailInspector` 폴더를 지우면 됩니다.

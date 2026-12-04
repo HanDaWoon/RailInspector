@@ -52,12 +52,19 @@ namespace RailInspector
 
         sealed class PerformanceModel
         {
-            public readonly string name, label;
+            public readonly string name;
+            private readonly string labelKo, labelEn;
+            public string label => L(labelKo, labelEn);
             public Entity entity;
             public VehiclePerformance original;
             public PerformanceSettings applied;
 
-            public PerformanceModel(string name, string label) { this.name = name; this.label = label; }
+            public PerformanceModel(string name, string labelKo, string labelEn)
+            {
+                this.name = name;
+                this.labelKo = labelKo;
+                this.labelEn = labelEn;
+            }
 
             // Only restore fields whose current value still matches our last write.
             public VehiclePerformance BeforeOverride(VehiclePerformance current)
@@ -71,29 +78,34 @@ namespace RailInspector
 
         sealed class PerformanceGroup
         {
-            public readonly string key, label;
+            public readonly string key;
+            private readonly string labelKo, labelEn;
+            public string label => L(labelKo, labelEn);
             public readonly TrackTypes type;
             public readonly PerformanceModel[] models; // Adjacent entries are the engine and car of one consist.
             public ValueBinding<string> binding;
             public PerformanceSettings settings;
-            public string path, message, lastReport;
+            public string path, lastReport;
+            public (string ko, string en) message;
+            public string localizedMessage => L(message.ko, message.en);
             public bool pending;
 
-            public PerformanceGroup(string key, string label, TrackTypes type, params PerformanceModel[] models)
+            public PerformanceGroup(string key, string labelKo, string labelEn, TrackTypes type, params PerformanceModel[] models)
             {
                 this.key = key;
-                this.label = label;
+                this.labelKo = labelKo;
+                this.labelEn = labelEn;
                 this.type = type;
                 this.models = models;
             }
         }
 
         readonly PerformanceGroup[] performanceGroups = {
-            new PerformanceGroup("tram", "기본 트램", TrackTypes.Tram,
-                new PerformanceModel("TramEngine01", "본체"), new PerformanceModel("TramCar01", "객차")),
-            new PerformanceGroup("train", "기본 여객열차", TrackTypes.Train,
-                new PerformanceModel("EU_TrainPassengerEngine01", "유럽형 본체"), new PerformanceModel("EU_TrainPassengerCar01", "유럽형 객차"),
-                new PerformanceModel("NA_TrainPassengerEngine01", "북미형 본체"), new PerformanceModel("NA_TrainPassengerCar01", "북미형 객차"))
+            new PerformanceGroup("tram", "기본 트램", "Base-game trams", TrackTypes.Tram,
+                new PerformanceModel("TramEngine01", "본체", "Engine"), new PerformanceModel("TramCar01", "객차", "Car")),
+            new PerformanceGroup("train", "기본 여객열차", "Base-game passenger trains", TrackTypes.Train,
+                new PerformanceModel("EU_TrainPassengerEngine01", "유럽형 본체", "European engine"), new PerformanceModel("EU_TrainPassengerCar01", "유럽형 객차", "European car"),
+                new PerformanceModel("NA_TrainPassengerEngine01", "북미형 본체", "North American engine"), new PerformanceModel("NA_TrainPassengerCar01", "북미형 객차", "North American car"))
         };
         bool performanceCityLoaded;
         float nextPerformanceCheck;
@@ -119,7 +131,7 @@ namespace RailInspector
             foreach (var group in performanceGroups)
             {
                 group.settings = null;
-                group.message = null;
+                group.message = default;
                 try
                 {
                     if (File.Exists(group.path))
@@ -129,7 +141,7 @@ namespace RailInspector
                         group.settings = saved;
                     }
                 }
-                catch (Exception error) { PerformanceError(group, "저장된 설정을 읽을 수 없습니다.", error); }
+                catch (Exception error) { PerformanceError(group, ("저장된 설정을 읽을 수 없습니다.", "Unable to read saved vehicle settings."), error); }
                 group.pending = group.settings != null;
             }
         }
@@ -142,7 +154,8 @@ namespace RailInspector
                 foreach (var model in group.models) ReleasePerformanceModel(group, model);
                 group.pending = false;
                 group.settings = null;
-                group.message = group.lastReport = null;
+                group.message = default;
+                group.lastReport = null;
                 group.binding?.Update("{}");
             }
         }
@@ -154,7 +167,7 @@ namespace RailInspector
                 if (model.applied != null && World != null && World.IsCreated && Live<TrainData>(model.entity))
                     WritePerformance(model.entity, model.BeforeOverride(ReadPerformance(model.entity)));
             }
-            catch (Exception error) { PerformanceError(group, "이전 차량 값을 복원할 수 없습니다.", error); }
+            catch (Exception error) { PerformanceError(group, ("이전 차량 값을 복원할 수 없습니다.", "Unable to restore the previous vehicle values."), error); }
             model.entity = Entity.Null;
             model.applied = null;
         }
@@ -239,7 +252,7 @@ namespace RailInspector
             }
             catch (Exception error)
             {
-                PerformanceError(group, "차량 설정을 확인할 수 없습니다.", error);
+                PerformanceError(group, ("차량 설정을 확인할 수 없습니다.", "Unable to read vehicle settings."), error);
                 PublishVehiclePerformance(group, false);
             }
         }
@@ -249,15 +262,15 @@ namespace RailInspector
             if (!performanceCityLoaded) return;
             var settings = new PerformanceSettings { speed = speed, acceleration = acceleration, braking = braking };
             if (!settings.IsValid())
-                group.message = "최고속도는 1~1000 km/h, 가속도와 선택한 제동력은 0.1~100 사이로 입력하세요.";
+                group.message = ("최고속도는 1~1000 km/h, 가속도와 선택한 제동력은 0.1~100 사이로 입력하세요.", "Enter a top speed from 1 to 1000 km/h and acceleration and optional braking from 0.1 to 100.");
             else
             {
                 try
                 {
                     if (FindPerformanceModels(group)) ChangeVehiclePerformance(group, settings, true);
-                    else group.message = "본체와 객차를 찾을 수 없습니다.";
+                    else group.message = ("본체와 객차를 찾을 수 없습니다.", "The engines and cars could not be found.");
                 }
-                catch (Exception error) { PerformanceError(group, "차량 설정을 적용하거나 저장할 수 없습니다.", error); }
+                catch (Exception error) { PerformanceError(group, ("차량 설정을 적용하거나 저장할 수 없습니다.", "Unable to apply or save vehicle settings."), error); }
             }
             RefreshVehiclePerformance(group);
         }
@@ -269,9 +282,9 @@ namespace RailInspector
             {
                 FindPerformanceModels(group);
                 ChangeVehiclePerformance(group, null, true);
-                group.message = "사용자 설정을 해제했습니다.";
+                group.message = ("사용자 설정을 해제했습니다.", "Restored default vehicle settings.");
             }
-            catch (Exception error) { PerformanceError(group, "차량 설정을 해제할 수 없습니다.", error); }
+            catch (Exception error) { PerformanceError(group, ("차량 설정을 해제할 수 없습니다.", "Unable to restore default vehicle settings."), error); }
             RefreshVehiclePerformance(group);
         }
 
@@ -308,7 +321,7 @@ namespace RailInspector
             }
             group.settings = settings;
             group.pending = false;
-            group.message = null;
+            group.message = default;
         }
 
         static void SaveVehicleSettings(string path, PerformanceSettings settings)
@@ -343,12 +356,12 @@ namespace RailInspector
         {
             var changes = new List<string>();
             if (!SamePerformanceValue(saved.EcsSpeed, current.speed))
-                changes.Add(string.Format("최고속도 {0:G7} → {1:G7} km/h", saved.speed, current.speed * 3.6d));
+                changes.Add(string.Format(L("최고속도 {0:G7} → {1:G7} km/h", "Top speed {0:G7} → {1:G7} km/h"), saved.speed, current.speed * 3.6d));
             if (!SamePerformanceValue(saved.acceleration, current.acceleration))
-                changes.Add(string.Format("가속도 {0:G7} → {1:G7} m/s²", saved.acceleration, current.acceleration));
+                changes.Add(string.Format(L("가속도 {0:G7} → {1:G7} m/s²", "Acceleration {0:G7} → {1:G7} m/s²"), saved.acceleration, current.acceleration));
             if (saved.braking > 0f && !SamePerformanceValue(saved.braking, current.braking))
-                changes.Add(string.Format("제동력 {0:G7} → {1:G7} m/s²", saved.braking, current.braking));
-            return label + " 저장값 → 현재값 · " + string.Join(", ", changes);
+                changes.Add(string.Format(L("제동력 {0:G7} → {1:G7} m/s²", "Braking {0:G7} → {1:G7} m/s²"), saved.braking, current.braking));
+            return label + L(" 저장값 → 현재값 · ", " saved → current · ") + string.Join(", ", changes);
         }
 
         void PublishVehiclePerformance(PerformanceGroup group, bool available)
@@ -359,7 +372,7 @@ namespace RailInspector
             var differences = new List<string>();
             bool needsSync = false;
             bool customBraking = group.settings != null && group.settings.braking > 0f;
-            string status = group.message;
+            string status = group.localizedMessage;
             string mismatch = null;
             if (available)
             {
@@ -373,16 +386,16 @@ namespace RailInspector
                     bool differentMotion = !SamePerformanceValue(current.speed, first.speed) || !SamePerformanceValue(current.acceleration, first.acceleration);
                     bool differentBraking = !SamePerformanceValue(current.braking, first.braking);
                     if (differentMotion || differentBraking)
-                        differences.Add(string.Format("{0} {1:0.##} km/h · 가속도 {2:0.##} · 제동력 {3:0.##}", model.label, kmh, current.acceleration, current.braking));
+                        differences.Add(string.Format(L("{0} {1:0.##} km/h · 가속도 {2:0.##} · 제동력 {3:0.##}", "{0} {1:0.##} km/h · acceleration {2:0.##} · braking {3:0.##}"), model.label, kmh, current.acceleration, current.braking));
                     if (mismatch == null && group.settings != null && !group.settings.Matches(current))
                         mismatch = DescribePerformanceMismatch(group.settings, model.label, current);
                     needsSync |= differentMotion || (customBraking && differentBraking) || mismatch != null;
                 }
                 if (differences.Count > 0)
-                    status = (status + " " + firstLabel + " 기준 표시. " + string.Join(" / ", differences)).Trim();
+                    status = (status + " " + firstLabel + L(" 기준 표시. ", " shown. ") + string.Join(" / ", differences)).Trim();
                 if (mismatch != null) status = (status + " " + mismatch).Trim();
             }
-            else if (string.IsNullOrEmpty(status)) status = group.label + " 본체와 객차를 찾는 중입니다.";
+            else if (string.IsNullOrEmpty(status)) status = group.label + L(" 본체와 객차를 찾는 중입니다.", " engines and cars are loading.");
             string json = JsonConvert.SerializeObject(new { available, speed = available ? (float?)DisplaySpeed(group.settings, first.speed) : null,
                 acceleration = available ? (float?)first.acceleration : null, braking = available ? (float?)first.braking : null,
                 custom = group.settings != null, customBraking, needsSync, status = status ?? "", models = rows,
@@ -392,7 +405,7 @@ namespace RailInspector
             group.binding.Update(json);
         }
 
-        static void PerformanceError(PerformanceGroup group, string message, Exception error)
+        static void PerformanceError(PerformanceGroup group, (string ko, string en) message, Exception error)
         {
             group.message = message;
             Debug.LogException(error);

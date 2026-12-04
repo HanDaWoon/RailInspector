@@ -141,7 +141,7 @@ namespace RailInspector
             catch (Exception error)
             {
                 UnityEngine.Debug.LogException(error);
-                repairMessage = "현재 선로를 검사하지 못해 일괄 수정을 시작할 수 없습니다.";
+                repairMessage = L("현재 선로를 검사하지 못해 일괄 수정을 시작할 수 없습니다.", "The scan failed. The batch repair did not start.");
                 requested = true;
                 return;
             }
@@ -176,7 +176,7 @@ namespace RailInspector
             }
             work.laneTargets.AddRange(laneGrades);
             batch = work;
-            batchStatus.Update(gradesOnly ? "도시 전체 선로의 경사를 확인하는 중…" : "도시 전체 선로를 확인하는 중…");
+            batchStatus.Update(gradesOnly ? L("도시 전체 선로의 경사를 확인하는 중…", "Checking track grades across the city…") : L("도시 전체 선로를 확인하는 중…", "Checking tracks across the city…"));
         }
 
         List<Entity> LanesAt(PathNode key)
@@ -251,8 +251,8 @@ namespace RailInspector
                 {
                     if (batch.settleFrames < 180) batch.settleFrames++;
                     batchStatus.Update(batch.settleFrames >= 180
-                        ? "선로 재생성을 기다리는 중입니다. 일시 정지 중이면 게임을 재생하면 남은 수정을 계속합니다."
-                        : "게임에서 수정한 선로를 다시 생성하는 중…");
+                        ? L("선로 재생성을 기다리는 중입니다. 일시 정지 중이면 게임을 재생하면 남은 수정을 계속합니다.", "Waiting for the game to rebuild the tracks. Resume the simulation to continue the batch.")
+                        : L("게임에서 수정한 선로를 다시 생성하는 중…", "The game is rebuilding the edited tracks…"));
                     return;
                 }
                 if (batch.replayAfterRebuild)
@@ -270,7 +270,7 @@ namespace RailInspector
                 }
                 if (batch.rebuilding.Count > 0 || batch.sourceIndex < batch.sources.Count)
                 {
-                    batchStatus.Update(string.Format("선로 형상 확인 중 {0}/{1}", batch.sourceIndex, batch.sources.Count));
+                    batchStatus.Update(string.Format(L("선로 형상 확인 중 {0}/{1}", "Checking track geometry {0}/{1}"), batch.sourceIndex, batch.sources.Count));
                     return;
                 }
                 if (batch.laneIndex < batch.laneTargets.Count)
@@ -299,7 +299,7 @@ namespace RailInspector
                     } while (batch.laneIndex < end && timer.ElapsedMilliseconds < 6);
                     if (batch.laneIndex < batch.laneTargets.Count)
                     {
-                        batchStatus.Update(string.Format("주행선 높이 확인 중 {0}/{1}", batch.laneIndex, batch.laneTargets.Count));
+                        batchStatus.Update(string.Format(L("주행선 높이 확인 중 {0}/{1}", "Checking lane elevations {0}/{1}"), batch.laneIndex, batch.laneTargets.Count));
                         return;
                     }
                 }
@@ -327,10 +327,10 @@ namespace RailInspector
                 lastBatch.AddRange(batch.applied);
                 undoAvailable.Update(true);
             }
-            repairMessage = interrupted ? string.Format("일괄 수정 중단 · 적용 {0}건.", batch.applied.Count) :
-                batch.rebuilding.Count > 0 ? string.Format("일괄 수정 {0}건 적용. 재생성 중인 구간은 게임 재생 후 다시 검사하세요.", batch.applied.Count) :
-                batch.applied.Count == 0 ? "자동으로 수정할 수 있는 구간이 없습니다." :
-                string.Format("일괄 수정 {0}건 적용. 목록에 남은 진단을 표시합니다.", batch.applied.Count);
+            repairMessage = interrupted ? string.Format(L("일괄 수정 중단 · 적용 {0}건.", "Batch stopped. Applied {0} repairs."), batch.applied.Count) :
+                batch.rebuilding.Count > 0 ? string.Format(L("일괄 수정 {0}건 적용. 재생성 중인 구간은 게임 재생 후 다시 검사하세요.", "Applied {0} batch repairs. Resume the game and rescan the sections being rebuilt."), batch.applied.Count) :
+                batch.applied.Count == 0 ? L("자동으로 수정할 수 있는 구간이 없습니다.", "No sections can be repaired automatically.") :
+                string.Format(L("일괄 수정 {0}건 적용. 목록에 남은 진단을 표시합니다.", "Applied {0} batch repairs. The list shows the remaining findings."), batch.applied.Count);
             if (batch.rebuilding.Count > 0)
             {
                 settling.UnionWith(batch.rebuilding);
@@ -353,7 +353,7 @@ namespace RailInspector
                 Plan plan = lastBatch[i];
                 if (!ResolveUndoLanes(plan, curves) || !Matches(plan, true, curves, nodes))
                 {
-                    repairMessage = "선로가 다시 편집되어 일괄 수정을 되돌릴 수 없습니다.";
+                    repairMessage = L("선로가 다시 편집되어 일괄 수정을 되돌릴 수 없습니다.", "The tracks have been edited again, so this batch cannot be undone.");
                     requested = true;
                     return;
                 }
@@ -378,13 +378,13 @@ namespace RailInspector
                         foreach (Plan undone in lastBatch.GetRange(i, lastBatch.Count - i))
                             foreach (Edit edit in undone.edits) savedLanes.Remove(edit);
                         lastBatch.RemoveRange(i, lastBatch.Count - i);
-                        repairMessage = "일부 구간만 되돌렸습니다. 남은 수정은 다시 되돌릴 수 있습니다.";
+                        repairMessage = L("일부 구간만 되돌렸습니다. 남은 수정은 다시 되돌릴 수 있습니다.", "Some sections were reverted. Use Undo again for the remaining repairs.");
                         undoAvailable.Update(lastBatch.Count > 0);
                         requested = true;
                         return;
                     }
                 }
-                repairMessage = "되돌리기 중 오류가 발생하여 일괄 수정 상태로 복구했습니다.";
+                repairMessage = L("되돌리기 중 오류가 발생하여 일괄 수정 상태로 복구했습니다.", "Undo failed. The batch edits were restored.");
                 requested = true;
                 return;
             }
@@ -396,7 +396,7 @@ namespace RailInspector
                     else TrackRebuild(settling, edit);
                 }
             savedLanes.RemoveAll(removed.Contains);
-            repairMessage = string.Format("일괄 수정 {0}건을 되돌렸습니다.", lastBatch.Count);
+            repairMessage = string.Format(L("일괄 수정 {0}건을 되돌렸습니다.", "Undid {0} batch repairs."), lastBatch.Count);
             lastBatch.Clear();
             offered = null;
             undoAvailable.Update(false);

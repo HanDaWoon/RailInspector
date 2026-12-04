@@ -220,8 +220,8 @@ namespace RailInspector
         {
             if (manualEdges.Count == 0)
             {
-                detail = manualNodes.Count == 0 ? "이 위치에서 편집 가능한 연결 선로를 찾지 못했습니다." :
-                    manualOptions.Count > 0 ? "경사를 맞출 방향의 다음 노드를 선택하세요." : "이 노드에서 연결할 수 있는 일반 선로가 없습니다.";
+                detail = manualNodes.Count == 0 ? L("이 위치에서 편집 가능한 연결 선로를 찾지 못했습니다.", "No editable connecting tracks were found here.") :
+                    manualOptions.Count > 0 ? L("경사를 맞출 방향의 다음 노드를 선택하세요.", "Select the next node in the direction you want to grade.") : L("이 노드에서 연결할 수 있는 일반 선로가 없습니다.", "No ordinary track can be added at this node.");
                 return null;
             }
             var plan = PlanManualGrade(manualNodes, manualEdges, manualTypes, out detail);
@@ -264,7 +264,7 @@ namespace RailInspector
             var fresh = MakeManualOffer(out string detail);
             if (!SameOffer(manualOffer, fresh) || !Matches(manualOffer, false) || detail != manualPrediction)
             {
-                RefreshManualGrade("선로가 바뀌어 미리보기를 갱신했습니다.");
+                RefreshManualGrade(L("선로가 바뀌어 미리보기를 갱신했습니다.", "The track changed. The preview has been refreshed."));
                 return;
             }
             var plan = manualOffer;

@@ -5,7 +5,7 @@ $output = Join-Path $PSScriptRoot 'dist\RailInspector'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 $assemblies = @('mscorlib', 'System', 'System.Core', 'netstandard', 'Game',
     'Unity.Entities', 'Unity.Mathematics', 'Unity.Collections', 'UnityEngine.CoreModule',
-    'Colossal.Core', 'Colossal.Mathematics', 'Colossal.UI.Binding', 'Newtonsoft.Json')
+    'Colossal.Core', 'Colossal.Localization', 'Colossal.Mathematics', 'Colossal.UI.Binding', 'Newtonsoft.Json')
 Add-Type -Path "$PSHOME/Microsoft.CodeAnalysis.dll"
 Add-Type -Path "$PSHOME/Microsoft.CodeAnalysis.CSharp.dll"
 $references = [Microsoft.CodeAnalysis.MetadataReference[]] @(foreach ($name in $assemblies) {

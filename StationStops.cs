@@ -71,8 +71,8 @@ namespace RailInspector
             foreach (var pair in stops)
             {
                 var stop = pair.Value;
-                Add(pair.Key, stop.type, ScheduledStopKind, "정차 노선 " + stop.lines + "개", 0f, stop.position);
-                results[results.Count - 1].diagnosis = "여객 노선에 지정된 승하차 지점입니다. 이곳에 정차하는 차량은 접근하면서 제동합니다.";
+                Add(pair.Key, stop.type, ScheduledStopKind, L("정차 노선 ", "Lines stopping here: ") + stop.lines + L("개", ""), 0f, stop.position);
+                results[results.Count - 1].diagnosis = L("여객 노선에 지정된 승하차 지점입니다. 이곳에 정차하는 차량은 접근하면서 제동합니다.", "Passenger boarding point. Vehicles stopping here brake on approach.");
             }
         }
 

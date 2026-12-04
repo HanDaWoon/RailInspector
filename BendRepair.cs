@@ -75,10 +75,10 @@ namespace RailInspector
             if (row.junction && (Live<NodeLane>(row.entity) || Live<NodeLane>(row.neighbor)))
             {
                 // Moving the parent tracks would also change the through route.
-                reason = "게임이 노드 안에 생성한 분기 경로입니다. 이 경로만 완만하게 만들려면 연결 선형을 직접 조정하세요.";
+                reason = L("게임이 노드 안에 생성한 분기 경로입니다. 이 경로만 완만하게 만들려면 연결 선형을 직접 조정하세요.", "This branching lane was generated inside a node. Edit its connecting tracks to ease the curve.");
                 return null;
             }
-            reason = "현재 선로 폭 주변에서 곡선을 완화할 수 없습니다. 곡선 반경을 수동으로 넓혀 주세요.";
+            reason = L("현재 선로 폭 주변에서 곡선을 완화할 수 없습니다. 곡선 반경을 수동으로 넓혀 주세요.", "The curve cannot be eased within the current track width. Increase the curve radius manually.");
             var owner = OwnerOf(row.entity);
             var other = OwnerOf(row.neighbor);
             if (Live<Edge>(owner) && row.neighbor == Entity.Null)
@@ -91,7 +91,7 @@ namespace RailInspector
                     return null;
                 var plan = new Plan();
                 plan.edits.Add(new Edit { entity = owner, before = before, after = after });
-                plan.label = string.Format("전용 선로의 양 끝을 고정하고 급커브를 완화합니다. 수평 이동 최대 {0:0.00} m.", Excursion(before.m_Bezier, after.m_Bezier));
+                plan.label = string.Format(L("전용 선로의 양 끝을 고정하고 급커브를 완화합니다. 수평 이동 최대 {0:0.00} m.", "Ease the curve on dedicated track while keeping both endpoints fixed. Maximum lateral movement {0:0.00} m."), Excursion(before.m_Bezier, after.m_Bezier));
                 return plan;
             }
 
@@ -167,7 +167,7 @@ namespace RailInspector
                 newPeak = math.max(newPeak, Geometry.Measure(e.after.m_Bezier, e.after.m_Length).Curvature.Value);
             if (newPeak > oldPeak * 0.95f)
                 return null;
-            p.label = string.Format("전용 선로 접속각 {0:0}° → {1:0}°. 연결점을 고정하며 수평 이동은 최대 {2:0.00} m입니다.", math.degrees(angle), math.degrees(newAngle), maxTravel);
+            p.label = string.Format(L("전용 선로 접속각 {0:0}° → {1:0}°. 연결점을 고정하며 수평 이동은 최대 {2:0.00} m입니다.", "Dedicated track connection angle {0:0}° to {1:0}°. The endpoints stay fixed and lateral movement is at most {2:0.00} m."), math.degrees(angle), math.degrees(newAngle), maxTravel);
             return p;
         }
     }

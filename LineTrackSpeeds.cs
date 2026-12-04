@@ -99,7 +99,7 @@ namespace RailInspector
                     int number = Live<RouteNumber>(line) ? EntityManager.GetComponentData<RouteNumber>(line).m_Number : 0;
                     string label;
                     if (names == null || !names.TryGetCustomName(line, out label) || string.IsNullOrWhiteSpace(label))
-                        label = (type == TrackTypes.Tram ? "트램 " : "여객열차 ") + (number > 0 ? number + "번" : "#" + line.Index);
+                        label = (type == TrackTypes.Tram ? L("트램 ", "Tram ") : L("여객열차 ", "Passenger train ")) + (number > 0 ? number + L("번", "") : "#" + line.Index);
                     lines.Add(new SpeedLineOption { id = line.Index, version = line.Version, kind = SpeedLineKind(type), number = number, label = label });
                     if (line == selectedSpeedLine) selectedType = type;
                 }
@@ -118,7 +118,7 @@ namespace RailInspector
             if (selectedType == TrackTypes.None)
             {
                 selectedSpeedLine = Entity.Null;
-                status = lines.Count == 0 ? "완성된 여객열차·트램 노선이 없습니다." : "확인할 노선을 선택하세요.";
+                status = lines.Count == 0 ? L("완성된 여객열차·트램 노선이 없습니다.", "No completed passenger train or tram lines.") : L("확인할 노선을 선택하세요.", "Select a line to inspect.");
             }
             else
             {
@@ -142,13 +142,13 @@ namespace RailInspector
                 {
                     var bands = new List<string>();
                     foreach (var pair in limits)
-                        bands.Add(pair.Key.ToString("0.#", CultureInfo.CurrentCulture) + " km/h " + pair.Value + "개");
-                    status += " · 선로 제한 분포 " + string.Join(", ", bands);
+                        bands.Add(pair.Key.ToString("0.#", CultureInfo.CurrentCulture) + " km/h " + pair.Value + L("개", ""));
+                    status += L(" · 선로 제한 분포 ", " · Track speed limits: ") + string.Join(", ", bands);
                     if (selectedType == TrackTypes.Tram)
-                        status += " · 도로 위 " + street + "개(자동차와 같은 차로 " + shared + "개), 독립 선로 " + (lanesOnLine.Count - street) + "개";
+                        status += L(" · 도로 위 ", " · Street-running lanes: ") + street + L("개(자동차와 같은 차로 ", " (shared with cars: ") + shared + L("개), 독립 선로 ", "), dedicated lanes: ") + (lanesOnLine.Count - street) + L("개", "");
                 }
-                else status += " · 확인된 건물 외부 선로가 없습니다.";
-                if (pending > 0) status += " · 경로 미확정 " + pending + "구간(확인된 선로만 집계)";
+                else status += L(" · 확인된 건물 외부 선로가 없습니다.", " · No confirmed tracks outside buildings.");
+                if (pending > 0) status += L(" · 경로 미확정 ", " · Pending path segments: ") + pending + L("구간(확인된 선로만 집계)", " (confirmed lanes counted only)");
             }
             string json = JsonConvert.SerializeObject(new { lines, selected = selectedSpeedLine.Index, selectedVersion = selectedSpeedLine.Version,
                 kind, lower, count = lanesOnLine.Count, status, minimum, target, follow, includeRoad, owned, road = street });
@@ -281,15 +281,15 @@ namespace RailInspector
                     var speed = ReadLineVehicleSpeed(entry.m_Vehicle, type);
                     if (speed.HasValue && (!fastest.HasValue || speed.Value > fastest.Value)) fastest = speed;
                 }
-            if (fastest.HasValue) { basis = "배차된 차량 중 가장 빠른 편성 기준"; return fastest; }
+            if (fastest.HasValue) { basis = L("배차된 차량 중 가장 빠른 편성 기준", "Based on the fastest assigned consist"); return fastest; }
             if (EntityManager.HasBuffer<VehicleModel>(line))
                 foreach (var model in EntityManager.GetBuffer<VehicleModel>(line, true))
                 {
                     var speed = ReadAssignedLineSpeed(model.m_PrimaryPrefab, type);
                     if (speed.HasValue && (!fastest.HasValue || speed.Value > fastest.Value)) fastest = speed;
                 }
-            if (fastest.HasValue) { basis = "배차 편성 미확인 · 지정 모델의 선두차와 필수 객차 기준(가장 빠른 모델)"; return fastest; }
-            basis = "차량 최고속도를 확인할 수 없습니다.";
+            if (fastest.HasValue) { basis = L("배차 편성 미확인 · 지정 모델의 선두차와 필수 객차 기준(가장 빠른 모델)", "Assigned consist unknown. Based on the engine and required cars of the fastest configured model."); return fastest; }
+            basis = L("차량 최고속도를 확인할 수 없습니다.", "Vehicle top speed is unavailable.");
             return null;
         }
     }

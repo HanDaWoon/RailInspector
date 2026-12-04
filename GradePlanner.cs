@@ -263,7 +263,7 @@ namespace RailInspector
 
         Plan PlanGradeCorridor(Finding row, out string reason)
         {
-            reason = "역 구내·건널목·중간 연결부가 있는 선로는 높이를 자동으로 바꿀 수 없습니다.";
+            reason = L("역 구내·건널목·중간 연결부가 있는 선로는 높이를 자동으로 바꿀 수 없습니다.", "Track with a station connection, crossing or intermediate connection cannot be adjusted automatically.");
             Entity a = OwnerOf(row.entity), b = OwnerOf(row.neighbor);
             Entity seedId = Live<Edge>(a) ? a : Live<Edge>(b) ? b : Entity.Null;
             Entity joint = Live<Node>(a) ? a : Live<Node>(b) ? b : Entity.Null;
@@ -274,7 +274,7 @@ namespace RailInspector
             }
             if (joint != Entity.Null)
             {
-                reason = "분기점·고정 노드나 중간 연결부에 걸친 경사입니다. 표시된 노드 주변의 높이를 직접 조정해 주세요.";
+                reason = L("분기점·고정 노드나 중간 연결부에 걸친 경사입니다. 표시된 노드 주변의 높이를 직접 조정해 주세요.", "This grade crosses a branch, fixed node or intermediate connection. Adjust the elevations around the marked nodes manually.");
                 if (!Movable(joint) || !EntityManager.HasBuffer<ConnectedEdge>(joint)) return null;
                 var links = EntityManager.GetBuffer<ConnectedEdge>(joint, true);
                 if (links.Length != 2) return null;
@@ -311,8 +311,8 @@ namespace RailInspector
             }
             if (before < threshold || !math.isfinite(before))
             {
-                reason = projection != null ? "현재 주행선의 측정값이 이미 경사 기준 미만입니다." :
-                    "선로 중심선에서 이 경사가 재현되지 않습니다. 표시된 주행선의 연결 모양을 확인해 주세요.";
+                reason = projection != null ? L("현재 주행선의 측정값이 이미 경사 기준 미만입니다.", "The current lane grade is already below the threshold.") :
+                    L("선로 중심선에서 이 경사가 재현되지 않습니다. 표시된 주행선의 연결 모양을 확인해 주세요.", "The track centerline does not show this grade. Inspect the geometry of the marked lane connection.");
                 return null;
             }
             int first = pivot < 0 ? focus : pivot - 1, last = pivot < 0 ? focus : pivot;
@@ -335,8 +335,8 @@ namespace RailInspector
             }
             if (best != null) return best.plan;
             reason = steep && minimumMean >= threshold && math.isfinite(minimumMean)
-                ? string.Format("양 끝을 고정하면 검사한 구간의 최소 평균 경사는 {0:0.0}%입니다. {1:0.#}% 미만으로 낮추려면 선로를 늘리거나 끝 노드의 높이를 바꿔 주세요.", minimumMean, threshold)
-                : "인접 선로에 새 급경사·경사 급변을 만들지 않고 개선할 수 있는 구간을 찾지 못했습니다. 표시된 노드 주변의 경사 길이나 높이를 조정해 주세요.";
+                ? string.Format(L("양 끝을 고정하면 검사한 구간의 최소 평균 경사는 {0:0.0}%입니다. {1:0.#}% 미만으로 낮추려면 선로를 늘리거나 끝 노드의 높이를 바꿔 주세요.", "With both ends fixed, the lowest average grade in the examined sections is {0:0.0}%. Extend the track or change an end node's elevation to reach a grade below {1:0.#}%."), minimumMean, threshold)
+                : L("인접 선로에 새 급경사·경사 급변을 만들지 않고 개선할 수 있는 구간을 찾지 못했습니다. 표시된 노드 주변의 경사 길이나 높이를 조정해 주세요.", "No section can be improved without creating steep or abrupt grades on adjacent tracks. Adjust the length or elevation near the marked nodes.");
             return null;
         }
 
@@ -425,11 +425,11 @@ namespace RailInspector
             if (before - metric < 0.05f || !math.isfinite(metric)) return null;
             bool clear = metric < threshold && allBelowLimit;
             string unit = steep ? "%" : "%p";
-            string outcome = clear ? "" : " 수정 뒤에도 기준 이상의 경사가 남을 것으로 예상됩니다.";
-            string measure = projection == null ? "진단 위치 경사" : "주행선 예상 최대 경사";
-            plan.label = string.Format("양 끝 높이를 고정하고 선로 {0}개를 평균 {1:0.0}% 경사로 맞춥니다. {2} {3:0.0}{4} → {5:0.0}{4}. 중심선 최대 경사 {6:0.0}%, 최대 높이 조정 {7:0.00} m.{8}{9}",
-                count, math.abs(mean * 100f), steep ? measure : measure + " 차", before, unit, metric, peak,
-                maxShift, outcome, street ? " 트램이 지나가는 도로의 높이도 함께 조정됩니다." : "");
+            string outcome = clear ? "" : L(" 수정 뒤에도 기준 이상의 경사가 남을 것으로 예상됩니다.", " Some grades are expected to remain above the threshold after repair.");
+            string measure = projection == null ? L("진단 위치 경사", "Grade at the finding") : L("주행선 예상 최대 경사", "Estimated maximum lane grade");
+            plan.label = string.Format(L("양 끝 높이를 고정하고 선로 {0}개를 평균 {1:0.0}% 경사로 맞춥니다. {2} {3:0.0}{4} → {5:0.0}{4}. 중심선 최대 경사 {6:0.0}%, 최대 높이 조정 {7:0.00} m.{8}{9}", "Set {0} track sections to an average grade of {1:0.0}% and keep both ends fixed. {2} {3:0.0}{4} → {5:0.0}{4}. Maximum centerline grade {6:0.0}%, maximum elevation change {7:0.00} m.{8}{9}"),
+                count, math.abs(mean * 100f), steep ? measure : measure + L(" 차", " change"), before, unit, metric, peak,
+                maxShift, outcome, street ? L(" 트램이 지나가는 도로의 높이도 함께 조정됩니다.", " This also adjusts the elevation of the road carrying the tram.") : "");
             return new GradeChoice { plan = plan, metric = metric, shift = maxShift, clear = clear };
         }
 

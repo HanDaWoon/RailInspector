@@ -71,8 +71,8 @@ namespace RailInspector
             foreach (var setting in speedSettings)
             {
                 var lane = setting.lane;
-                string label = "선로 #" + lane.owner.Index + " · 주행선 #" + lane.entity.Index;
-                if (setting.factor == 100) label += " · 복원 대기";
+                string label = L("선로 #", "Track #") + lane.owner.Index + L(" · 주행선 #", " · Lane #") + lane.entity.Index;
+                if (setting.factor == 100) label += L(" · 복원 대기", " · Restoration pending");
                 entries.Add(new { setting.id, setting.factor, label });
             }
             speedOverrides.Update(JsonConvert.SerializeObject(entries));
@@ -136,16 +136,16 @@ namespace RailInspector
             float current = EntityManager.GetComponentData<TrackLane>(row.entity).m_Curviness;
             float baseline = setting == null ? OriginalCrossoverBend(row.entity, current) : setting.baseline;
             bool available = TrySpeedEffect(row.entity, baseline, SpeedModels(), out var profile);
-            string detail = available ? "선택한 주행선에서 곡선 감속의 영향을 가장 크게 받는 차종의 예상 속도 상한입니다." :
-                "이 주행선은 곡선 감속을 꺼도 계산상 속도 상한이 올라가지 않습니다.";
-            if (crossoverChanges.ContainsKey(row.entity)) detail += " 건넘선 본선 속도를 적용 중입니다. 수동 굴곡 설정을 선택하면 그 설정이 우선합니다.";
+            string detail = available ? L("선택한 주행선에서 곡선 감속의 영향을 가장 크게 받는 차종의 예상 속도 상한입니다.", "Estimated speed cap on the selected lane for the vehicle most affected by curve slowdown.") :
+                L("이 주행선은 곡선 감속을 꺼도 계산상 속도 상한이 올라가지 않습니다.", "Disabling curve slowdown would not raise this lane's estimated speed cap.");
+            if (crossoverChanges.ContainsKey(row.entity)) detail += L(" 건넘선 본선 속도를 적용 중입니다. 수동 굴곡 설정을 선택하면 그 설정이 우선합니다.", " Mainline crossover speed is active. A manual curve factor takes precedence.");
             int factor = setting == null ? 100 : setting.factor;
             if (available || setting != null)
             {
                 speedSelection = Address(row.entity, new Dictionary<Entity, LaneAddress>());
                 speedPreviewBend = current;
                 if (row.neighbor != Entity.Null)
-                    detail += " 연결부를 이루는 두 주행선 중 #" + row.entity.Index + "에만 적용됩니다.";
+                    detail += L(" 연결부를 이루는 두 주행선 중 #", " This applies only to lane #") + row.entity.Index + L("에만 적용됩니다.", " of the two lanes in this connection.");
             }
             var options = new List<object>();
             for (int value = 0; value <= 100; value += SpeedFactorStep)
@@ -174,7 +174,7 @@ namespace RailInspector
             if (!CanSetLaneSpeed(lane, factor, SpeedModels())) return;
             ClearManualGradeResult();
             SetLaneSpeed(lane, factor);
-            repairMessage = string.Format("주행선 #{0}에 굴곡 반영률 {1}%를 적용했습니다.", lane.Index, factor);
+            repairMessage = string.Format(L("주행선 #{0}에 굴곡 반영률 {1}%를 적용했습니다.", "Applied a curve factor of {1}% to lane #{0}."), lane.Index, factor);
             PublishSpeedSettings();
             requested = true;
         }
@@ -287,8 +287,8 @@ namespace RailInspector
             ClearManualGradeResult();
             bool restored = RestoreOrQueueSpeed(setting);
             PublishSpeedSettings();
-            repairMessage = restored ? "선택한 주행선의 곡선 감속 설정을 해제했습니다." :
-                "선택한 주행선이 다시 생성되면 기본 곡선 감속을 복원합니다.";
+            repairMessage = restored ? L("선택한 주행선의 곡선 감속 설정을 해제했습니다.", "Removed the curve factor override for the selected lane.") :
+                L("선택한 주행선이 다시 생성되면 기본 곡선 감속을 복원합니다.", "The original curve slowdown will return when the lane is rebuilt.");
             requested = true;
         }
 

@@ -146,11 +146,11 @@ namespace RailInspector
             }
             float mean = math.abs(original.m_Bezier.d.y - original.m_Bezier.a.y) * 100f / math.max(0.01f, Run(original.m_Bezier));
             reason = steep && mean >= threshold
-                ? string.Format("주행선 최대 경사 {0:0.0}%, 양 끝을 고정한 평균 경사 {1:0.0}%입니다. {2:0.#}% 미만으로 낮추려면 선로를 늘리거나 끝 노드 높이를 조정하세요.", oldValue, mean, threshold)
-                : string.Format("주행선의 {0}가 {1:0.0}{2}입니다. 양 끝을 고정하고 노반에 맞춰 개선할 수 있는 형상을 찾지 못했습니다.", steep ? "최대 경사" : "경사 차", oldValue, steep ? "%" : "%p");
+                ? string.Format(L("주행선 최대 경사 {0:0.0}%, 양 끝을 고정한 평균 경사 {1:0.0}%입니다. {2:0.#}% 미만으로 낮추려면 선로를 늘리거나 끝 노드 높이를 조정하세요.", "Maximum lane grade {0:0.0}%, average grade with fixed ends {1:0.0}%. Extend the track or move an end node to bring it below {2:0.#}%."), oldValue, mean, threshold)
+                : string.Format(L("주행선의 {0}가 {1:0.0}{2}입니다. 양 끝을 고정하고 노반에 맞춰 개선할 수 있는 형상을 찾지 못했습니다.", "Lane {0}: {1:0.0}{2}. No improvement can match the trackbed with both ends fixed."), steep ? L("최대 경사", "Maximum grade") : L("경사 차", "Grade change"), oldValue, steep ? "%" : "%p");
             if (!FitLaneGrade(original, EntityManager.GetComponentData<Curve>(owner), out Curve next, out float shift, verticalAllowance, lateralAllowance))
             {
-                if (shift > LaneGradeShiftLimit) reason = string.Format("노반에 맞추려면 주행선을 최대 {0:0.00} m 움직여야 합니다. 주행선 자동 수정 한도는 {1:0.00} m입니다.", shift, LaneGradeShiftLimit);
+                if (shift > LaneGradeShiftLimit) reason = string.Format(L("노반에 맞추려면 주행선을 최대 {0:0.00} m 움직여야 합니다. 주행선 자동 수정 한도는 {1:0.00} m입니다.", "Matching the trackbed requires moving the lane by up to {0:0.00} m. The automatic repair limit is {1:0.00} m."), shift, LaneGradeShiftLimit);
                 return null;
             }
             Profile after = Geometry.Measure(next.m_Bezier, next.m_Length);
@@ -161,16 +161,16 @@ namespace RailInspector
             if (!LaneGradeBoundary(lane, topology.m_StartNode, original.m_Bezier.a, before.StartDirection, after.StartDirection) ||
                 !LaneGradeBoundary(lane, topology.m_EndNode, original.m_Bezier.d, before.EndDirection, after.EndDirection))
             {
-                reason = "인접 주행선의 연결 위치가 다르거나, 보정하면 연결부의 경사 차가 검토 기준 이상으로 커집니다.";
+                reason = L("인접 주행선의 연결 위치가 다르거나, 보정하면 연결부의 경사 차가 검토 기준 이상으로 커집니다.", "Adjacent lanes connect at different points or the repair would push the grade change over the threshold.");
                 return null;
             }
 
             var plan = new Plan();
             reason = null;
             plan.edits.Add(new Edit { entity = lane, owner = owner, prefab = prefab, topology = topology, before = original, after = next });
-            plan.label = string.Format("양 끝 높이를 고정하고 주행선을 노반 경사에 맞춥니다. {0} {1:0.0}{3} → {2:0.0}{3}. 주행선 최대 높이 조정 {4:0.00} m.{5}",
-                steep ? "최대 경사" : "경사 차", oldValue, newValue, steep ? "%" : "%p", shift,
-                newValue >= threshold ? " 수정 뒤에도 검토 기준을 넘습니다." : "");
+            plan.label = string.Format(L("양 끝 높이를 고정하고 주행선을 노반 경사에 맞춥니다. {0} {1:0.0}{3} → {2:0.0}{3}. 주행선 최대 높이 조정 {4:0.00} m.{5}", "Fit the lane to the trackbed grade with both ends fixed. {0} {1:0.0}{3} → {2:0.0}{3}. Maximum elevation change {4:0.00} m.{5}"),
+                steep ? L("최대 경사", "Maximum grade") : L("경사 차", "Grade change"), oldValue, newValue, steep ? "%" : "%p", shift,
+                newValue >= threshold ? L(" 수정 뒤에도 검토 기준을 넘습니다.", " The result will still exceed the review threshold.") : "");
             return plan;
         }
     }

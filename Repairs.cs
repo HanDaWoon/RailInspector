@@ -172,7 +172,7 @@ namespace RailInspector
                 edit.end = edge.m_End;
                 if (!Live<Node>(edit.start) || !Live<Node>(edit.end))
                 {
-                    reason = "선로의 끝 노드를 확인할 수 없습니다. 다시 검사해 주세요.";
+                    reason = L("선로의 끝 노드를 확인할 수 없습니다. 다시 검사해 주세요.", "The track endpoints could not be confirmed. Rescan the track.");
                     return null;
                 }
                 plan.anchors[edit.start] = EntityManager.GetComponentData<Node>(edit.start).m_Position;
@@ -204,7 +204,7 @@ namespace RailInspector
             }
             if (IsBuildingTrack(row.entity) || IsBuildingTrack(row.neighbor))
             {
-                reason = "건물 내부 선로는 검사 및 수정 대상에서 제외됩니다.";
+                reason = L("건물 내부 선로는 검사 및 수정 대상에서 제외됩니다.", "Track inside buildings is excluded from inspection and repair.");
                 return null;
             }
             if (row.kind == "높이 단차")
@@ -223,7 +223,7 @@ namespace RailInspector
 
         Plan PlanSeam(Finding row, out string reason)
         {
-            reason = "연결 상태가 달라졌습니다. 다시 검사해 주세요.";
+            reason = L("연결 상태가 달라졌습니다. 다시 검사해 주세요.", "The connection changed. Rescan the track.");
             if (!Live<Lane>(row.entity) || !Live<Lane>(row.neighbor) || !Live<Curve>(row.entity) || !Live<Curve>(row.neighbor))
                 return null;
             var a = EntityManager.GetComponentData<Lane>(row.entity);
@@ -267,7 +267,7 @@ namespace RailInspector
                     if ((start && !AnchorHeight(ref buildingHeight, curve.m_Bezier.a.y)) ||
                         (end && !AnchorHeight(ref buildingHeight, curve.m_Bezier.d.y)))
                     {
-                        reason = "건물 쪽 선로 끝 높이가 서로 달라 이 연결부를 자동으로 맞출 수 없습니다.";
+                        reason = L("건물 쪽 선로 끝 높이가 서로 달라 이 연결부를 자동으로 맞출 수 없습니다.", "The track ends inside the building are at different elevations. This connection cannot be aligned automatically.");
                         return null;
                     }
                     continue;
@@ -275,7 +275,7 @@ namespace RailInspector
                 var owner = OwnerOf(e);
                 if (start && end || !IsCurrent(owner) || !EntityManager.HasBuffer<SubLane>(owner))
                 {
-                    reason = "이 연결부의 주행선을 개별적으로 복원할 수 없습니다.";
+                    reason = L("이 연결부의 주행선을 개별적으로 복원할 수 없습니다.", "The lanes in this connection cannot be restored individually.");
                     return null;
                 }
 
@@ -322,7 +322,7 @@ namespace RailInspector
                 plan.edits.Add(edit);
             }
 
-            plan.label = string.Format("주행선 {0}개의 끝 높이를 맞춥니다. 최대 높이 조정 {1:0.00} m. 노반 외형은 별개입니다.", plan.edits.Count, maxChange);
+            plan.label = string.Format(L("주행선 {0}개의 끝 높이를 맞춥니다. 최대 높이 조정 {1:0.00} m. 노반 외형은 별개입니다.", "Align the endpoints of {0} lanes. Maximum elevation change {1:0.00} m. The visible trackbed may still have a step."), plan.edits.Count, maxChange);
             return plan.edits.Count > 0 ? plan : null;
         }
 
@@ -451,7 +451,7 @@ namespace RailInspector
             Plan fresh = PreparePlan(row, out reason);
             if (!SameOffer(p, fresh) || !Matches(p, false))
             {
-                repairMessage = "선로가 변경되었습니다. 새 검사 결과에서 다시 선택해 주세요.";
+                repairMessage = L("선로가 변경되었습니다. 새 검사 결과에서 다시 선택해 주세요.", "The track changed. Select it again from the new scan results.");
                 requested = true;
                 return;
             }
@@ -487,7 +487,7 @@ namespace RailInspector
             ClearManualGradeResult();
             if (!ResolveUndoLanes(last, null) || !Matches(last, true))
             {
-                repairMessage = "선로가 다시 편집되어 이전 형상으로 되돌릴 수 없습니다.";
+                repairMessage = L("선로가 다시 편집되어 이전 형상으로 되돌릴 수 없습니다.", "The track has been edited again and cannot be restored to its previous shape.");
                 last = null;
                 undoAvailable.Update(false);
                 requested = true;
@@ -536,7 +536,7 @@ namespace RailInspector
                 for (int i = nodesWritten - 1; i >= 0; i--) SetNode(p.nodes[i], !forward);
 
                 Refresh(p);
-                repairMessage = "수정 중 오류가 발생해 원래 형상으로 복구했습니다.";
+                repairMessage = L("수정 중 오류가 발생해 원래 형상으로 복구했습니다.", "Repair failed. The original geometry was restored.");
                 requested = true;
                 return false;
             }
@@ -638,12 +638,12 @@ namespace RailInspector
             offered = null;
             preview.Update("{}");
             bool lane = p.edits[0].IsLane;
-            repairMessage = undo ? "마지막 수정을 되돌렸습니다." : lane ? "주행선 높이를 조정했습니다. 다시 검사한 결과를 확인하세요." : "선로 형상을 수정했습니다. 다시 검사한 결과를 확인하세요.";
+            repairMessage = undo ? L("마지막 수정을 되돌렸습니다.", "Undid the last repair.") : lane ? L("주행선 높이를 조정했습니다. 다시 검사한 결과를 확인하세요.", "Lane elevations were adjusted. Review the new scan results.") : L("선로 형상을 수정했습니다. 다시 검사한 결과를 확인하세요.", "Track geometry was repaired. Review the new scan results.");
             if (!lane)
             {
                 foreach (Edit edit in p.edits) TrackRebuild(settling, edit);
                 settleFrames = 1;
-                preview.Update(JsonConvert.SerializeObject(new { version = generation, index = offeredIndex, enabled = false, text = "선로를 다시 생성하는 중입니다." }));
+                preview.Update(JsonConvert.SerializeObject(new { version = generation, index = offeredIndex, enabled = false, text = L("선로를 다시 생성하는 중입니다.", "Rebuilding the track.") }));
             }
             else
                 requested = true;
@@ -659,7 +659,7 @@ namespace RailInspector
                 if (settling.Count != 0)
                 {
                     if (settleFrames < 180 && ++settleFrames == 180)
-                        repairMessage += " 게임을 재생하면 선로 재생성이 끝난 뒤 다시 검사합니다.";
+                        repairMessage += L(" 게임을 재생하면 선로 재생성이 끝난 뒤 다시 검사합니다.", " Resume the simulation to rescan after the tracks are rebuilt.");
                     return;
                 }
                 settleFrames = 0;
